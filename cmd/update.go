@@ -43,6 +43,9 @@ Examples:
 				return fmt.Errorf("failed to parse config file: %w", err)
 			}
 		}
+		if err := applyUpdateSettings(); err != nil {
+			return err
+		}
 		if flags.CustomDNS != "" {
 			dnsresolver.SetCustomDNSServer(flags.CustomDNS)
 		}

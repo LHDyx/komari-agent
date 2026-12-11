@@ -41,7 +41,8 @@ var (
 
 // isCustomReleaseVersion 判断版本是否为自构建正式版：<major>.<minor>.<patch>-custom.<i>
 // 且 i 为纯数字。用于把自动通道收敛到 -custom 这一支：
-//   -custom-pre.<i>（预览）、1.5.11（官方）都不满足。
+//
+//	-custom-pre.<i>（预览）、1.5.11（官方）都不满足。
 func isCustomReleaseVersion(v semver.Version) bool {
 	if len(v.Pre) != 2 {
 		return false
@@ -71,10 +72,10 @@ const (
 	// customTagMarker 标记自构建的正式版（如 1.5.11-custom.1）。
 	// 自动通道只接受这一形态：-custom-pre.<i> 是给人手动替换的预览版，
 	// 官方版本（不带该标记）也不会被选中。
-	customTagMarker = "-custom."
-	containerMarkerPath   = "/.komari-agent-container"
-	githubAPIBaseURL      = "https://api.github.com"
-	maxReleaseAssetSize   = int64(128 << 20)
+	customTagMarker     = "-custom."
+	containerMarkerPath = "/.komari-agent-container"
+	githubAPIBaseURL    = "https://api.github.com"
+	maxReleaseAssetSize = int64(128 << 20)
 )
 
 type githubRelease struct {
@@ -799,6 +800,20 @@ func CheckAndUpdate() error {
 	return runUpdateCheck(defaultDeps())
 }
 
+// restrictToCustomChannel 在自建仓库模式下把 latest / 通配版本线限制到
+// -custom.<i> 正式构建，避免手动更新把官方版本（semver 上高于 -custom 预发布）
+// 装回来。显式指定的精确版本（targetExact）与 snapshot 不受限制。
+func restrictToCustomChannel(target updateTarget) updateTarget {
+	if IsUpstreamRepo() {
+		return target
+	}
+	switch target.kind {
+	case targetStableLatest, targetMajor, targetMinor, targetCurrentLine:
+		target.allowPrerelease = true
+	}
+	return target
+}
+
 // CheckAndUpdateForVersionLine updates to "latest", a wildcard version line,
 // an exact SemVer, "snapshot", or an exact Snapshot-* tag.
 func CheckAndUpdateForVersionLine(target string) error {
@@ -806,6 +821,7 @@ func CheckAndUpdateForVersionLine(target string) error {
 	if err != nil {
 		return err
 	}
+	parsed = restrictToCustomChannel(parsed)
 	updateCheckMu.Lock()
 	defer updateCheckMu.Unlock()
 	return checkAndUpdateTarget(parsed, defaultDeps())
