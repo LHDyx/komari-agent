@@ -55,17 +55,9 @@ var RootCmd = &cobra.Command{
 		if flags.PreferIPVersion != "" && flags.PreferIPVersion != "4" && flags.PreferIPVersion != "6" {
 			return fmt.Errorf("invalid --prefer-ip-version value %q: expected 4 or 6", flags.PreferIPVersion)
 		}
-		// 更新源默认为本 fork；换源后允许选中自构建的预发布 tag（如 1.5.11-custom.<时间戳>）。
-		repo := flags.UpdateRepo
-		if repo == "" {
-			repo = defaultUpdateRepo
+		if err := applyUpdateSettings(); err != nil {
+			return err
 		}
-		if err := update.SetRepo(repo); err != nil {
-			return fmt.Errorf("invalid --update-repo value: %w", err)
-		}
-		update.AllowPrerelease = !update.IsUpstreamRepo()
-		update.FollowLatest = !flags.UpdateCurrentLine
-		log.Println("Automatic updates will use repository:", update.Repo)
 		// 捕获中止信号，优雅退出
 		stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -215,6 +207,22 @@ func init() {
 	RootCmd.PersistentFlags().StringVar(&flags.UpdateRepo, "update-repo", defaultUpdateRepo, "GitHub repository (owner/name) used for automatic updates. Defaults to "+defaultUpdateRepo)
 	RootCmd.PersistentFlags().BoolVar(&flags.UpdateCurrentLine, "update-current-line", false, "Only follow the current major.minor release line instead of the latest stable release")
 	RootCmd.PersistentFlags().ParseErrorsWhitelist.UnknownFlags = true
+}
+
+// applyUpdateSettings 应用 --update-repo 与更新通道相关设置。
+// RootCmd 与 `update` 子命令都必须调用，否则手动更新会退回官方仓库。
+func applyUpdateSettings() error {
+	repo := flags.UpdateRepo
+	if repo == "" {
+		repo = defaultUpdateRepo
+	}
+	if err := update.SetRepo(repo); err != nil {
+		return fmt.Errorf("invalid --update-repo value: %w", err)
+	}
+	update.AllowPrerelease = !update.IsUpstreamRepo()
+	update.FollowLatest = !flags.UpdateCurrentLine
+	log.Println("Automatic updates will use repository:", update.Repo)
+	return nil
 }
 
 func loadFromEnv() {

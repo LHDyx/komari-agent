@@ -711,15 +711,15 @@ func TestAutoUpdateFollowsCustomReleasesOnly(t *testing.T) {
 		tag  string
 		want bool
 	}{
-		{"1.5.11-custom.1", false},     // 与自己相等
-		{"1.5.11-custom.2", true},      // 下一个正式版
+		{"1.5.11-custom.1", false}, // 与自己相等
+		{"1.5.11-custom.2", true},  // 下一个正式版
 		{"1.5.11-custom.3", true},
 		{"1.5.11-custom-pre.3", false}, // 预览版由人工替换
 		{"1.5.11-custom-pre.99", false},
-		{"1.5.11", false},              // 官方同号版本
+		{"1.5.11", false}, // 官方同号版本
 		{"1.5.12", false},
-		{"1.5.12-custom.1", true},      // 官方换代后的正式版
-		{"1.5.10-custom.9", false},     // 回退不升级
+		{"1.5.12-custom.1", true},  // 官方换代后的正式版
+		{"1.5.10-custom.9", false}, // 回退不升级
 	}
 	for _, c := range cases {
 		latest, err := parseVersion(c.tag)
@@ -802,5 +802,36 @@ func TestFollowLatestCrossesMinorLines(t *testing.T) {
 	}
 	if stableNeedsUpdate(&current, preview, latestTarget) {
 		t.Fatal("preview builds must never be auto-selected")
+	}
+}
+
+func TestRestrictToCustomChannel(t *testing.T) {
+	oldRepo := Repo
+	defer func() { Repo = oldRepo }()
+
+	Repo = "LHDyx/komari-agent"
+	cases := []struct {
+		input string
+		want  bool
+	}{
+		{"latest", true},
+		{"1.6", true},
+		{"1.6.*", true},
+		{"1.6.20-custom.1", false},
+		{"snapshot", false},
+	}
+	for _, c := range cases {
+		target, err := parseUpdateTarget(c.input)
+		if err != nil {
+			t.Fatalf("parseUpdateTarget(%q): %v", c.input, err)
+		}
+		if got := restrictToCustomChannel(target).allowPrerelease; got != c.want {
+			t.Errorf("restrictToCustomChannel(%q).allowPrerelease = %v, want %v", c.input, got, c.want)
+		}
+	}
+
+	Repo = UpstreamRepo
+	if got := restrictToCustomChannel(updateTarget{kind: targetStableLatest}).allowPrerelease; got {
+		t.Errorf("upstream repo should keep allowPrerelease=false, got %v", got)
 	}
 }
