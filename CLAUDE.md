@@ -10,10 +10,14 @@
 - `docs/install.md` 安装脚本逐段行为、各平台服务、Docker
 - `docs/windows-notification.md` Windows 安装后 Toast 通知的完整行为
 
-## 当前状态（2026-11-17）
+## 当前状态（2026-12-11）
 
-- 基于上游 `ddbdbdc`，本地已叠加自改提交；最近正式 tag 为 `1.5.11`。
-- 已发布 `1.5.11-custom.1`（正式）与 `1.5.11-custom-pre.1~4`（预览）。
+- 基于上游 `495f1fb`（2026-12-09，21 个新提交已合入）；最近正式 tag 为 `1.6.20`。
+- 已发布 `1.6.20-custom.1`（正式）；旧线 `1.5.11-custom.1/.2` 与 `1.5.11-custom-pre.7` 保留。
+- 上游新增并已吸收：ZFS/btrfs 磁盘统计、`--zfs-pools` / `--disk-total` / `--disable-btrfs-quota`、
+  网卡计数防回弹、DNS 双栈竞速、终端竞态加固、内存/体积优化、Windows 间接显示 GPU 跳过、
+  手动 `update` 子命令（`komari-agent update [版本]`）、英文 README。
+- 手动 `update` 的 `latest` / 通配版本线在本 fork 下只选 `-custom.<i>`；显式精确版本按输入执行。
 - 已 fork 到 LHDyx/komari-agent，main 跟踪 upstream，SSH 部署密钥可写。
 - 本地新增：`.github/workflows/custom-build.yml`（15 平台在线交叉构建 + 预发布 Release）、
   `sync-upstream.sh`（跟进上游，已 gitignore）、`build-local.sh`（本地交叉编译）、`CUSTOM-BUILD.md`。
