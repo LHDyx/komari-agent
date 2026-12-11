@@ -82,6 +82,9 @@ main() → cmd.Execute() → RootCmd.RunE
 | `--disable-web-ssh` | `AGENT_DISABLE_WEB_SSH` | false | 关闭命令/终端/文件/切版本 |
 | `--include-nics` / `--exclude-nics` | 同名 | — | 网卡过滤（逗号，支持通配） |
 | `--include-mountpoint` | 同名 | — | 只统计指定挂载点（**分号**分隔） |
+| `--zfs-pools` | `AGENT_ZFS_POOLS` | — | ZFS 池容量统计（逗号或分号分隔，`*` 为全部池） |
+| `--disk-total` | `AGENT_DISK_TOTAL` | — | 固定上报磁盘总量（如 `1G`），改用扫描文件计算已用；适用于 btrfs 配额/容器存储 |
+| `--disable-btrfs-quota` | `AGENT_DISABLE_BTRFS_QUOTA` | false | 关闭 btrfs qgroup 配额自动检测，回到 statfs 口径 |
 | `--month-rotate` | 同名 | 0 | 月流量重置日（1–31） |
 | `--memory-include-cache` | 同名 | false | 内存含缓存口径 |
 | `--memory-exclude-bcf` | 同名 | false | htop 口径 |
@@ -131,6 +134,8 @@ POST 回退模式下并行两件事：
 - 成功后进程以**退出码 42** 退出；systemd `Restart=always` / sm.exe（nssm）`AppExit Restart` 负责拉起
 - 容器内（存在 `/.komari-agent-container`）一律跳过自更新
 - 面板“切换版本”复用同一模块（`CheckAndUpdateForVersionLine`）
+- 手动更新：`komari-agent update [版本]` 或 `--version <latest|1.6.*|1.6.20|snapshot>`；
+  本 fork 下 `latest` / 通配版本线只在自仓库的 `-custom.<i>` 中挑选，显式精确版本按输入执行
 
 ## 六、安全设计
 
@@ -149,4 +154,7 @@ POST 回退模式下并行两件事：
 - 代码：新增 `--update-repo` / `AGENT_UPDATE_REPO`，默认指向本 fork；更新器增加 `isCustomReleaseVersion` 过滤
 - 构建：`custom-build.yml` 手动触发，15 平台，预览/正式两条 tag 线（见 `CUSTOM-BUILD.md`）
 - CI：上游继承的 `Build on Main`、`Publish Snapshot` 已改为仅手动触发；推送不构建
-- 其余运行行为与上游一致；截至 2026-11-17，上游领先 2 个提交（`支持控制协议`）
+- 2026-12-11 已跟进上游 `495f1fb`（2026-12-09）：ZFS/btrfs 磁盘统计与 `--disk-total`、
+  网卡计数防回弹、DNS 双栈竞速、终端竞态加固、内存与采集热路径优化、Windows 间接显示 GPU 跳过、
+  手动 `update` 子命令、英文 README
+- 手动 `update` 子命令在本 fork 下只对 `latest`/通配版本线套用 `-custom.<i>` 过滤，避免装回官方版
