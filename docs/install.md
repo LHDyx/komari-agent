@@ -34,6 +34,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
 | 校验 | 下载后校验 `.sha256`，不匹配立即中止；`--install-no-verify` 可关闭 |
 | 预演 | `--install-dry-run` 只打印解析出的版本与 URL，不下载、不安装 |
 | 换仓库 | `--install-repo owner/name`；指向官方仓库时自动回退到 `releases/latest` |
+| 预览界面 | `--install-preview` 只展示安装界面与下载进度，不改动系统 |
+| 界面/日志 | 仅显示阶段进度与错误；详细日志写入临时文件，失败时打印末尾；已移除上游赞助商横幅 |
 
 > 面板的 **Docker 一键部署**仍使用官方镜像；本 fork 暂未发布 `ghcr.io` 镜像。
 

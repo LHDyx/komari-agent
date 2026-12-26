@@ -87,6 +87,7 @@ main() → cmd.Execute() → RootCmd.RunE
 | `--disable-btrfs-quota` | `AGENT_DISABLE_BTRFS_QUOTA` | false | 关闭 btrfs qgroup 配额自动检测，回到 statfs 口径 |
 | `--month-rotate` | 同名 | 0 | 月流量重置日（1–31） |
 | `--memory-include-cache` | 同名 | false | 内存含缓存口径 |
+| `--cgroup-cpu` | `AGENT_CGROUP_CPU` | false | Linux 容器内按 cgroup 配额计算整容器 CPU 使用率 |
 | `--memory-exclude-bcf` | 同名 | false | htop 口径 |
 | `--custom-dns` | 同名 | — | 自定义 DNS |
 | `--custom-ipv4/--custom-ipv6` | 同名 | — | 固定上报 IP |
@@ -154,7 +155,9 @@ POST 回退模式下并行两件事：
 - 代码：新增 `--update-repo` / `AGENT_UPDATE_REPO`，默认指向本 fork；更新器增加 `isCustomReleaseVersion` 过滤
 - 构建：`custom-build.yml` 手动触发，15 平台，预览/正式两条 tag 线（见 `CUSTOM-BUILD.md`）
 - CI：上游继承的 `Build on Main`、`Publish Snapshot` 已改为仅手动触发；推送不构建
-- 2026-12-11 已跟进上游 `495f1fb`（2026-12-09）：ZFS/btrfs 磁盘统计与 `--disk-total`、
-  网卡计数防回弹、DNS 双栈竞速、终端竞态加固、内存与采集热路径优化、Windows 间接显示 GPU 跳过、
-  手动 `update` 子命令、英文 README
+- 2026-12-26 已跟进上游 `268455c`（2026-12-24，官方 `1.7.0`）：终端 shell 集成与进程元数据、
+  PTY 初始 cwd、会话保留 30 分钟、Linux `--cgroup-cpu`、netstatic 重载竞态修复、
+  install.sh 界面/日志重构（已移除上游赞助商横幅）
+- 2026-12-11 已合入上游 `495f1fb`：ZFS/btrfs 磁盘统计与 `--disk-total`、网卡计数防回弹、
+  DNS 双栈竞速、终端竞态加固、性能优化、Windows 间接显示 GPU 跳过、手动 `update` 子命令
 - 手动 `update` 子命令在本 fork 下只对 `latest`/通配版本线套用 `-custom.<i>` 过滤，避免装回官方版
