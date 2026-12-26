@@ -22,8 +22,10 @@ INSTALL_LOG=$(mktemp 2>/dev/null) || INSTALL_LOG="/tmp/komari-agent-install.$$.l
 : > "$INSTALL_LOG"
 
 DL_PID=""
+TMP_BIN=""
 on_exit() {
     status=$?
+    rm -f "${TMP_BIN:-}"
     if [ -n "$DL_PID" ]; then
         kill "$DL_PID" 2>/dev/null
         printf '\n'
@@ -102,56 +104,6 @@ show_banner() {
     `--' '--'   `-----' `--'   `--' `--' `--'`--' '--' `--'
 ASCII_ART
     printf '%b' "$NC"
-    show_sponsor
-}
-
-# 赞助商横幅：KFCHOST 字符矩阵中用颜色拼出大字（awk 实现，兼容 POSIX sh）。
-SPONSOR_URL='https://kfchost.com/center/routeflex?aff=AFF113234NWFB'
-show_sponsor() {
-    awk -v color="$COLOR_ENABLED" 'BEGIN {
-        word = "KFCHOST"; cols = 59; pad = 2; rows = 7
-        f["K"] = "##...##|##..##.|##.##..|####...|##.##..|##..##.|##...##"
-        f["F"] = "#######|##.....|##.....|######.|##.....|##.....|##....."
-        f["C"] = ".######|##.....|##.....|##.....|##.....|##.....|.######"
-        f["H"] = "##...##|##...##|##...##|#######|##...##|##...##|##...##"
-        f["O"] = ".#####.|##...##|##...##|##...##|##...##|##...##|.#####."
-        f["S"] = ".######|##.....|##.....|.#####.|.....##|.....##|######."
-        f["T"] = "#######|..###..|..###..|..###..|..###..|..###..|..###.."
-        for (r = 1; r <= rows; r++) {
-            mask = sprintf("%" pad "s", ""); gsub(/ /, "0", mask)
-            for (i = 1; i <= length(word); i++) {
-                split(f[substr(word, i, 1)], g, "|")
-                seg = g[r]
-                gsub(/#/, (i <= 3 ? "1" : "2"), seg)
-                gsub(/\./, "0", seg)
-                mask = mask seg "0"
-            }
-            while (length(mask) < cols) mask = mask "0"
-            line = ""
-            for (c = 1; c <= cols; c++) {
-                ch = substr(word, ((r - 1) * cols + c - 1) % length(word) + 1, 1)
-                if (color == 1) {
-                    m = substr(mask, c, 1)
-                    if (m == "1") esc = "\033[1;93m"
-                    else if (m == "2") esc = "\033[1;97m"
-                    else esc = "\033[0;32m"
-                    line = line esc ch
-                } else {
-                    line = line ch
-                }
-            }
-            printf "%s%s\n", line, (color == 1 ? "\033[0m" : "")
-        }
-    }'
-    if [ "$COLOR_ENABLED" -eq 1 ]; then
-        printf '%b%s%b\n' '\033[1;94m' 'KFCHost 超低价日本 VPS $0.99/月 · 日本 VPS 性价比 No.1' "$NC"
-        printf '%b%s%b\n' '\033[1;96m' '含硬盘和 IP · 2TB 大流量 · 回国线路自由切' "$NC"
-        printf '%b\033[4m%s%b\n' '\033[1;97m' "$SPONSOR_URL" "$NC"
-    else
-        printf '%s\n%s\n%s\n' 'KFCHost 超低价日本 VPS $0.99/月 · 日本 VPS 性价比 No.1' \
-            '含硬盘和 IP · 2TB 大流量 · 回国线路自由切' "$SPONSOR_URL"
-    fi
-    printf '\n'
 }
 
 # 注意：EUID 在 bash 中是只读变量，不能赋值；统一用 IS_ROOT。
@@ -820,30 +772,34 @@ fi
 fi
 
 if [ "$install_dry_run" = "true" ]; then
-    log_config "Dry run - nothing will be installed:"
-    log_config "  Repository: ${agent_repo}"
-    log_config "  Version:    ${version_to_install}"
-    log_config "  OS/Arch:    ${os_name}/${arch}"
-    log_config "  Asset:      ${file_name}"
+    ui_step "Dry run - nothing will be installed:"
+    log_hint "Repository: ${agent_repo}"
+    log_hint "Version:    ${version_to_install}"
+    log_hint "OS/Arch:    ${os_name}/${arch}"
+    log_hint "Asset:      ${file_name}"
     if [ -n "$install_file" ]; then
-        log_config "  Local file: ${install_file}"
+        log_hint "Local file: ${install_file}"
     else
-        log_config "  URL:        ${download_url}"
+        log_hint "URL:        ${download_url}"
     fi
-    log_config "  Install dir: ${target_dir}"
-    log_config "  Service:    ${service_name}"
+    log_hint "Install dir: ${target_dir}"
+    log_hint "Service:    ${service_name}"
     exit 0
 fi
 
-log_step "Creating installation directory: ${GREEN}$target_dir${NC}"
-mkdir -p "$target_dir"
-if [ "$IS_ROOT" -eq 1 ] && [ "$service_user" != "root" ]; then
-    chown "$service_user" "$target_dir"
+if [ "$install_preview" = false ]; then
+    log_step "Creating installation directory: ${GREEN}$target_dir${NC}"
+    mkdir -p "$target_dir"
+    if [ "$IS_ROOT" -eq 1 ] && [ "$service_user" != "root" ]; then
+        chown "$service_user" "$target_dir"
+    fi
 fi
 
 # 先下载到临时文件，校验通过后再停旧服务、替换二进制。
 TMP_BIN="${target_dir}/.komari-agent.new.$$"
-trap 'rm -f "${TMP_BIN:-}"' EXIT INT TERM
+if [ "$install_preview" = true ]; then
+    TMP_BIN=$(mktemp 2>/dev/null) || TMP_BIN="/tmp/komari-agent-preview.$$"
+fi
 
 # Download with automatic mirror fallback.
 # 直连失败自动依次尝试常见 GitHub 加速镜像, 可用 --install-no-mirror 关闭.
@@ -1005,20 +961,22 @@ else
     log_warning "Checksum verification disabled by --install-no-verify"
 fi
 
-# 下载与校验成功，现在才停止旧服务并替换二进制
-cleanup_legacy_installation
-uninstall_previous
-if ! mv -f "$TMP_BIN" "$komari_agent_path"; then
-    log_error "Failed to replace ${komari_agent_path}"
-    exit 1
-fi
+# 下载与校验成功，现在才停止旧服务并替换二进制（预览模式不改动系统）
+if [ "$install_preview" = false ]; then
+    cleanup_legacy_installation
+    uninstall_previous
+    if ! mv -f "$TMP_BIN" "$komari_agent_path"; then
+        log_error "Failed to replace ${komari_agent_path}"
+        exit 1
+    fi
 
-# Set executable permissions
-chmod +x "$komari_agent_path"
-if [ "$IS_ROOT" -eq 1 ] && [ "$service_user" != "root" ]; then
-    chown "$service_user" "$komari_agent_path"
+    # Set executable permissions
+    chmod +x "$komari_agent_path"
+    if [ "$IS_ROOT" -eq 1 ] && [ "$service_user" != "root" ]; then
+        chown "$service_user" "$komari_agent_path"
+    fi
+    log_success "Komari-agent installed to ${GREEN}$komari_agent_path${NC}"
 fi
-log_success "Komari-agent installed to ${GREEN}$komari_agent_path${NC}"
 
 # Detect init system and configure service
 ui_step "Configuring system service"
@@ -1027,7 +985,7 @@ if [ "$install_preview" = true ]; then
     rm -f "$komari_agent_path"
     echo ""
     printf '%b\n' "  ${GREEN}✓${NC} ${WHITE}Komari Agent installed and running${NC} ${YELLOW}(preview, nothing changed)${NC}"
-    printf '%b\n' "    ${DIM}Service:${NC} ${service_name}   ${DIM}Path:${NC} ${target_dir}/agent"
+    printf '%b\n' "    ${DIM}Service:${NC} ${service_name}   ${DIM}Path:${NC} ${target_dir}/lh_kmr_ag"
     echo ""
     exit 0
 fi
